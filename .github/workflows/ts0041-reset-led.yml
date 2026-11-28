@@ -46,6 +46,7 @@ jobs:
           make -C src/telink -j2 build "${build_args[@]}"
           make -C src/telink ota "${build_args[@]}"
           python3 - <<'PY'
+          from binascii import crc32
           from pathlib import Path
           from struct import unpack_from
 
@@ -54,6 +55,13 @@ jobs:
           assert (magic, manufacturer, image_type, version) == (0x0BEEF11E, 4417, 45636, 0x11033001)
           assert 56 <= header_size < len(ota)
           assert unpack_from("<I", ota, 52)[0] == len(ota)
+          tag, payload_size = unpack_from("<HI", ota, header_size)
+          payload = ota[header_size + 6:]
+          assert tag == 0 and payload_size == len(payload)
+          assert payload[6:8] == bytes.fromhex("5d02")
+          assert unpack_from("<I", payload, 0x18)[0] == payload_size
+          assert unpack_from("<I", payload, payload_size - 4)[0] == crc32(payload[:-4]) ^ 0xFFFFFFFF
+          assert b"itb0omhv;TS0041-MOES;D5;SB5u;BTC5;IC0;BD4dD7;M;" in payload
           PY
           (cd artifacts && sha256sum ts0041-reset-led.bin ts0041-reset-led.zigbee > SHA256SUMS)
 

@@ -38,7 +38,7 @@ network_indicator_t network_indicator = {
 led_t   leds[5];
 uint8_t leds_cnt = 0;
 
-static led_t reset_feedback_led = {.pin = HAL_INVALID_PIN};
+static led_t reset_feedback_led = { .pin = HAL_INVALID_PIN };
 
 button_t buttons[11];
 uint8_t  buttons_cnt = 0;
@@ -157,10 +157,10 @@ void parse_config() {
                 hal_gpio_pin_t led_pin = hal_gpio_parse_pin(entry + 4);
                 if (led_pin != HAL_INVALID_PIN && led_pin != pin) {
                     hal_gpio_init(led_pin, 0, HAL_GPIO_PULL_NONE);
-                    reset_feedback_led.pin = led_pin;
+                    reset_feedback_led.pin     = led_pin;
                     reset_feedback_led.on_high = entry[6] != 'i';
                     led_init(&reset_feedback_led);
-                    buttons[buttons_cnt].on_press = on_reset_press_led;
+                    buttons[buttons_cnt].on_press       = on_reset_press_led;
                     buttons[buttons_cnt].callback_param = &reset_feedback_led;
                 }
             }

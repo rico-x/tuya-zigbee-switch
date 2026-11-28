@@ -31,6 +31,8 @@ typedef struct {
     uint8_t              level_move_rate;
     uint8_t              level_move_direction;
     led_t *              indicator_led;
+    hal_task_t           single_click_task;
+    uint8_t              single_click_state;
 } zigbee_switch_cluster;
 
 void switch_cluster_add_to_endpoint(zigbee_switch_cluster *cluster,

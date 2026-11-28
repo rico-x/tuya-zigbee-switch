@@ -2,6 +2,8 @@ import pytest
 
 from tests.conftest import Device, RelayButtonPair
 from tests.zcl_consts import (
+    ZCL_ATTR_MULTISTATE_INPUT_PRESENT_VALUE,
+    ZCL_CLUSTER_MULTISTATE_INPUT_BASIC,
     ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_LEVEL_MOVE_RATE,
     ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_LONG_PRESS_DUR,
     ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_RELAY_INDEX,
@@ -626,3 +628,43 @@ def test_long_press_duration_zero_doesnt_freeze_device(
 
     # Just to check device is responsive
     momentary_device.get_gpio(relay_button_pair.relay_pin, refresh=True)
+
+
+def test_single_click_binding_excludes_double_click_and_hold(
+    momentary_device: Device, relay_button_pair: RelayButtonPair
+):
+    device = momentary_device
+    endpoint = relay_button_pair.switch_endpoint
+    pin = relay_button_pair.button_pin
+    device.zcl_switch_binding_mode_set(endpoint, 4)
+    device.zcl_switch_actions_set(endpoint, ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_SIMPLE)
+
+    device.clear_events()
+    device.click_button(pin)
+    device.step_time(600)
+    assert not any(cmd.cluster == ZCL_CLUSTER_ON_OFF for cmd in device.zcl_list_cmds())
+    device.step_time(200)
+    device.wait_for_cmd_send(endpoint, ZCL_CLUSTER_ON_OFF, ZCL_CMD_ONOFF_TOGGLE)
+    assert device.read_zigbee_attr(
+        endpoint, ZCL_CLUSTER_MULTISTATE_INPUT_BASIC, ZCL_ATTR_MULTISTATE_INPUT_PRESENT_VALUE
+    ) == "6"
+
+    device.clear_events()
+    device.click_button(pin)
+    device.step_time(200)
+    device.click_button(pin)
+    device.step_time(800)
+    assert not any(cmd.cluster == ZCL_CLUSTER_ON_OFF for cmd in device.zcl_list_cmds())
+    assert device.read_zigbee_attr(
+        endpoint, ZCL_CLUSTER_MULTISTATE_INPUT_BASIC, ZCL_ATTR_MULTISTATE_INPUT_PRESENT_VALUE
+    ) == "5"
+
+    device.clear_events()
+    device.press_button(pin)
+    device.step_time(1000)
+    assert device.read_zigbee_attr(
+        endpoint, ZCL_CLUSTER_MULTISTATE_INPUT_BASIC, ZCL_ATTR_MULTISTATE_INPUT_PRESENT_VALUE
+    ) == "2"
+    device.release_button(pin)
+    device.step_time(800)
+    assert not any(cmd.cluster == ZCL_CLUSTER_ON_OFF for cmd in device.zcl_list_cmds())

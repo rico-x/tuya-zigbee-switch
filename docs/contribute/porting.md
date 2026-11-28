@@ -125,6 +125,14 @@ Additional options:
 | **`SLP`**    | Simultaneous Latching Pulses |  • Enable simultaneous pulses for latching relays (they are disallowed by default)|
 | **`LP<N>`**   | Latching pulses duration    | • Set Latching pulse duration in ms for latching relays <br> • Example: `D50` reduces latching pulse duration to 50ms (default 100ms) |
 
+## Single-click binding mode
+
+On momentary switches, binding mode 4 waits 750 ms after a short release.
+A second short click in that window reports Multistate Input value 5 and
+suppresses the bound On/Off command. An isolated short click sends the bound
+On/Off command and reports value 6. Hold retains the existing long-press
+event. Leave the original binding mode selected for immediate response.
+
 ## Build and install
 
 [`device_db.yaml`]: /device_db.yaml

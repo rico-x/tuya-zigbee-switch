@@ -13,13 +13,23 @@
 
 const uint8_t  multistate_out_of_service = 0;
 const uint8_t  multistate_flags          = 0;
-const uint16_t multistate_num_of_states  = 3;
+const uint16_t multistate_num_of_states  = 7;
 
 #define MULTISTATE_NOT_PRESSED     0
 #define MULTISTATE_PRESS           1
 #define MULTISTATE_LONG_PRESS      2
 #define MULTISTATE_POSITION_ON     3
 #define MULTISTATE_POSITION_OFF    4
+#define MULTISTATE_DOUBLE_CLICK    5
+#define MULTISTATE_SINGLE_CLICK    6
+
+#define DOUBLE_CLICK_WINDOW_MS     750
+
+enum {
+    SINGLE_CLICK_IDLE,
+    SINGLE_CLICK_WAITING,
+    SINGLE_CLICK_SECOND_PRESS,
+};
 
 extern zigbee_relay_cluster relay_clusters[];
 extern uint8_t relay_clusters_cnt;
@@ -79,6 +89,7 @@ void switch_cluster_on_write_attr(zigbee_switch_cluster *cluster,
                                   uint16_t attribute_id);
 
 void switch_cluster_report_action(zigbee_switch_cluster *cluster);
+static void switch_cluster_send_single_click(void *arg);
 
 void switch_cluster_callback_attr_write_trampoline(uint8_t endpoint,
                                                    uint16_t attribute_id) {
@@ -91,6 +102,9 @@ void switch_cluster_add_to_endpoint(zigbee_switch_cluster *cluster,
     switch_cluster_by_endpoint[endpoint->endpoint] = cluster;
     cluster->endpoint = endpoint->endpoint;
     switch_cluster_load_attrs_from_nv(cluster);
+    cluster->single_click_task.handler = switch_cluster_send_single_click;
+    cluster->single_click_task.arg     = cluster;
+    hal_tasks_init(&cluster->single_click_task);
 
     cluster->button->on_press =
         (ev_button_callback_t)switch_cluster_on_button_press;
@@ -341,6 +355,22 @@ void switch_cluster_level_control(zigbee_switch_cluster *cluster) {
     }
 }
 
+static void switch_cluster_report_click(zigbee_switch_cluster *cluster,
+                                        uint16_t action) {
+    cluster->multistate_state = action;
+    hal_zigbee_notify_attribute_changed(cluster->endpoint,
+                                        ZCL_CLUSTER_MULTISTATE_INPUT_BASIC,
+                                        ZCL_ATTR_MULTISTATE_INPUT_PRESENT_VALUE);
+}
+
+static void switch_cluster_send_single_click(void *arg) {
+    zigbee_switch_cluster *cluster = arg;
+
+    cluster->single_click_state = SINGLE_CLICK_IDLE;
+    switch_cluster_binding_action_on(cluster);
+    switch_cluster_report_click(cluster, MULTISTATE_SINGLE_CLICK);
+}
+
 void switch_cluster_on_button_press(zigbee_switch_cluster *cluster) {
     switch_cluster_flash_indicator(cluster);
 
@@ -359,6 +389,11 @@ void switch_cluster_on_button_press(zigbee_switch_cluster *cluster) {
 
     if (cluster->relay_mode == ZCL_ONOFF_CONFIGURATION_RELAY_MODE_RISE) {
         switch_cluster_relay_action_on(cluster);
+    }
+
+    if (cluster->single_click_state == SINGLE_CLICK_WAITING) {
+        hal_tasks_unschedule(&cluster->single_click_task);
+        cluster->single_click_state = SINGLE_CLICK_SECOND_PRESS;
     }
 
     if (cluster->binded_mode == ZCL_ONOFF_CONFIGURATION_BINDED_MODE_RISE) {
@@ -397,6 +432,14 @@ void switch_cluster_on_button_release(zigbee_switch_cluster *cluster) {
         }
         if (cluster->binded_mode == ZCL_ONOFF_CONFIGURATION_BINDED_MODE_SHORT) {
             switch_cluster_binding_action_on(cluster);
+        } else if (cluster->binded_mode == ZCL_ONOFF_CONFIGURATION_BINDED_MODE_SINGLE_CLICK) {
+            if (cluster->single_click_state == SINGLE_CLICK_SECOND_PRESS) {
+                cluster->single_click_state = SINGLE_CLICK_IDLE;
+                switch_cluster_report_click(cluster, MULTISTATE_DOUBLE_CLICK);
+                return;
+            }
+            cluster->single_click_state = SINGLE_CLICK_WAITING;
+            hal_tasks_schedule(&cluster->single_click_task, DOUBLE_CLICK_WINDOW_MS);
         }
     } else {
         // This is end of long press, send zcl_level stop
@@ -414,6 +457,8 @@ void switch_cluster_on_button_long_press(zigbee_switch_cluster *cluster) {
         // Toggle does not support modes (RISE, SHORT, LONG)
         return;
     }
+
+    cluster->single_click_state = SINGLE_CLICK_IDLE;
 
     if (cluster->relay_mode == ZCL_ONOFF_CONFIGURATION_RELAY_MODE_LONG) {
         if (switch_cluster_has_valid_relay(cluster)) {
@@ -471,6 +516,13 @@ void switch_cluster_on_write_attr(zigbee_switch_cluster *cluster,
         } else {
             cluster->button->pressed_when_high = 0;
         }
+    }
+    if (attribute_id == ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_BINDING_MODE ||
+        attribute_id == ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_MODE) {
+        if (cluster->single_click_state == SINGLE_CLICK_WAITING) {
+            hal_tasks_unschedule(&cluster->single_click_task);
+        }
+        cluster->single_click_state = SINGLE_CLICK_IDLE;
     }
     switch_cluster_store_attrs_to_nv(cluster);
 }

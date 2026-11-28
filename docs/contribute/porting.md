@@ -133,6 +133,11 @@ suppresses the bound On/Off command. An isolated short click sends the bound
 On/Off command and reports value 6. Hold retains the existing long-press
 event. Leave the original binding mode selected for immediate response.
 
+On Telink devices, switch action 5 reads the OnOff attribute via a single
+endpoint binding and sends an explicit On or Off command to the endpoint that
+answered. Use a single On/Off endpoint binding per source. A missed read
+leaves the relay in its current state.
+
 ## Build and install
 
 [`device_db.yaml`]: /device_db.yaml

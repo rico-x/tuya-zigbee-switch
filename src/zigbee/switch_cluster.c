@@ -11,9 +11,8 @@
 #include "relay_cluster.h"
 #include "zigbee_commands.h"
 
-const uint8_t  multistate_out_of_service = 0;
-const uint8_t  multistate_flags          = 0;
-const uint16_t multistate_num_of_states  = 7;
+const uint8_t multistate_out_of_service = 0;
+const uint8_t multistate_flags          = 0;
 
 #define MULTISTATE_NOT_PRESSED     0
 #define MULTISTATE_PRESS           1
@@ -102,6 +101,8 @@ void switch_cluster_add_to_endpoint(zigbee_switch_cluster *cluster,
     switch_cluster_by_endpoint[endpoint->endpoint] = cluster;
     cluster->endpoint = endpoint->endpoint;
     switch_cluster_load_attrs_from_nv(cluster);
+    cluster->multistate_num_of_states =
+        cluster->binded_mode == ZCL_ONOFF_CONFIGURATION_BINDED_MODE_SINGLE_CLICK ? 7 : 3;
     cluster->single_click_task.handler = switch_cluster_send_single_click;
     cluster->single_click_task.arg     = cluster;
     hal_tasks_init(&cluster->single_click_task);
@@ -150,7 +151,7 @@ void switch_cluster_add_to_endpoint(zigbee_switch_cluster *cluster,
     SETUP_ATTR_FOR_TABLE(cluster->multistate_attr_infos, 0,
                          ZCL_ATTR_MULTISTATE_INPUT_NUMBER_OF_STATES,
                          ZCL_DATA_TYPE_UINT16, ATTR_READONLY,
-                         multistate_num_of_states);
+                         cluster->multistate_num_of_states);
     SETUP_ATTR_FOR_TABLE(cluster->multistate_attr_infos, 1,
                          ZCL_ATTR_MULTISTATE_INPUT_OUT_OF_SERVICE,
                          ZCL_DATA_TYPE_BOOLEAN, ATTR_READONLY,
@@ -242,6 +243,13 @@ void switch_cluster_binding_action_on(zigbee_switch_cluster *cluster) {
         return;
     }
 
+#ifdef HAL_TELINK
+    if (cluster->action == ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_READ_STATE) {
+        hal_zigbee_toggle_bound_onoff(cluster->endpoint);
+        return;
+    }
+#endif
+
     uint8_t cmd_id;
 
     switch (cluster->action) {
@@ -288,6 +296,13 @@ void switch_cluster_binding_action_off(zigbee_switch_cluster *cluster) {
     if (hal_zigbee_get_network_status() != HAL_ZIGBEE_NETWORK_JOINED) {
         return;
     }
+
+#ifdef HAL_TELINK
+    if (cluster->action == ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_READ_STATE) {
+        hal_zigbee_toggle_bound_onoff(cluster->endpoint);
+        return;
+    }
+#endif
 
     uint8_t cmd_id;
 
@@ -516,6 +531,10 @@ void switch_cluster_on_write_attr(zigbee_switch_cluster *cluster,
         } else {
             cluster->button->pressed_when_high = 0;
         }
+    }
+    if (attribute_id == ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_BINDING_MODE) {
+        cluster->multistate_num_of_states =
+            cluster->binded_mode == ZCL_ONOFF_CONFIGURATION_BINDED_MODE_SINGLE_CLICK ? 7 : 3;
     }
     if (attribute_id == ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_BINDING_MODE ||
         attribute_id == ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_MODE) {

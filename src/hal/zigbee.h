@@ -153,6 +153,12 @@ typedef enum {
  */
 hal_zigbee_status_t hal_zigbee_send_cmd_to_bindings(const hal_zigbee_cmd *cmd);
 
+#ifdef HAL_TELINK
+/** Read OnOff through a single endpoint binding and send the inverse state. */
+hal_zigbee_status_t hal_zigbee_toggle_bound_onoff(uint8_t endpoint);
+
+#endif
+
 /**
  * Send attribute report to bound devices (notify of state changes)
  * @param endpoint Source endpoint

@@ -11,6 +11,7 @@
 #include "telink_size_t_hack.h"
 
 #include "hal/zigbee.h"
+#include "hal/timer.h"
 #include "telink_zigbee_hal.h"
 #include "zigbee/battery_cluster.h"
 #include "zigbee/consts.h"
@@ -143,7 +144,96 @@ static cluster_forAppCb_t get_cmd_callback_by_cluster_id(u16 cluster_id) {
     return NULL;
 }
 
+#define BOUND_ONOFF_READ_TIMEOUT_MS    3000
+
+typedef struct {
+    bool     waiting;
+    uint8_t  sequence;
+    uint32_t sent_at;
+} bound_onoff_read_t;
+
+static bound_onoff_read_t bound_onoff_reads[MAX_ENDPOINTS + 1];
+
+hal_zigbee_status_t hal_zigbee_toggle_bound_onoff(uint8_t endpoint) {
+    if (!zb_isDeviceJoinedNwk()) {
+        return HAL_ZIGBEE_ERR_NOT_JOINED;
+    }
+    if (endpoint == 0 || endpoint > MAX_ENDPOINTS) {
+        return HAL_ZIGBEE_ERR_BAD_ARG;
+    }
+
+    epInfo_t target = { 0 };
+    target.profileId   = HA_PROFILE_ID;
+    target.dstAddrMode = APS_DSTADDR_EP_NOTPRESETNT;
+    target.txOptions   = APS_TX_OPT_ACK_TX;
+
+    bound_onoff_read_t *pending = &bound_onoff_reads[endpoint];
+    pending->sequence = ZCL_SEQ_NUM;
+    pending->sent_at  = hal_millis();
+    pending->waiting  = true;
+
+    // Keep the end device polling briefly so it can receive the reply.
+    if (zcl_activity_callback != NULL) {
+        zcl_activity_callback();
+    }
+    u8       attribute[] = { 0x00, 0x00 }; // OnOff attribute ID, little-endian
+    status_t status      = zcl_sendCmd(endpoint, &target, ZCL_CLUSTER_GEN_ON_OFF,
+                                       ZCL_CMD_READ, 0, ZCL_FRAME_CLIENT_SERVER_DIR,
+                                       1, 0, pending->sequence, sizeof(attribute),
+                                       attribute);
+    if (status != ZCL_STA_SUCCESS) {
+        pending->waiting = false;
+        return HAL_ZIGBEE_ERR_SEND_FAILED;
+    }
+    return HAL_ZIGBEE_OK;
+}
+
+static void handle_bound_onoff_read(zclIncoming_t *message) {
+    const uint8_t endpoint = message->msg->indInfo.dst_ep;
+
+    if (endpoint == 0 || endpoint > MAX_ENDPOINTS ||
+        message->msg->indInfo.cluster_id != ZCL_CLUSTER_GEN_ON_OFF ||
+        message->hdr.frmCtrl.bf.dir != ZCL_FRAME_SERVER_CLIENT_DIR) {
+        return;
+    }
+    bound_onoff_read_t *pending = &bound_onoff_reads[endpoint];
+    if (!pending->waiting || message->hdr.seqNum != pending->sequence ||
+        hal_millis() - pending->sent_at > BOUND_ONOFF_READ_TIMEOUT_MS) {
+        return;
+    }
+    const zclReadRspCmd_t *reply = message->attrCmd;
+    if (reply == NULL || reply->numAttr != 1) {
+        return;
+    }
+    const zclReadRspStatus_t *attribute = &reply->attrList[0];
+    if (attribute->attrID != 0 || attribute->status != ZCL_STA_SUCCESS ||
+        attribute->dataType != ZCL_DATA_TYPE_BOOLEAN || attribute->data == NULL ||
+        attribute->data[0] > 1) {
+        return;
+    }
+
+    // Apply the command only to the endpoint that answered this read.
+    pending->waiting = false;
+    epInfo_t target = { 0 };
+    target.profileId         = message->msg->indInfo.profile_id;
+    target.dstAddrMode       = APS_SHORT_DSTADDR_WITHEP;
+    target.dstEp             = message->msg->indInfo.src_ep;
+    target.dstAddr.shortAddr = message->msg->indInfo.src_short_addr;
+    target.txOptions         = APS_TX_OPT_ACK_TX;
+    if (message->msg->indInfo.security_status & SECURITY_IN_APSLAYER) {
+        target.txOptions |= APS_TX_OPT_SECURITY_ENABLED;
+    }
+
+    const u8 command = attribute->data[0] ? ZCL_CMD_ONOFF_OFF : ZCL_CMD_ONOFF_ON;
+    zcl_sendCmd(endpoint, &target, ZCL_CLUSTER_GEN_ON_OFF, command, 1,
+                ZCL_FRAME_CLIENT_SERVER_DIR, 1, 0, ZCL_SEQ_NUM, 0, NULL);
+}
+
 static void zcl_incoming_message_callback(zclIncoming_t *pInHdlrMsg) {
+    if (!pInHdlrMsg->hdr.frmCtrl.bf.type && pInHdlrMsg->hdr.cmd == ZCL_CMD_READ_RSP) {
+        handle_bound_onoff_read(pInHdlrMsg);
+        return;
+    }
     if (pInHdlrMsg->hdr.cmd == ZCL_CMD_WRITE ||
         pInHdlrMsg->hdr.cmd == ZCL_CMD_WRITE_NO_RSP) {
         if (attribute_change_callback == NULL) {

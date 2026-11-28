@@ -27,6 +27,7 @@ typedef struct {
     button_t *           button;
     hal_zigbee_attribute attr_infos[8];
     uint16_t             multistate_state;
+    uint16_t             multistate_num_of_states;
     hal_zigbee_attribute multistate_attr_infos[4];
     uint8_t              level_move_rate;
     uint8_t              level_move_direction;

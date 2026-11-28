@@ -158,6 +158,27 @@ def test_leaves_on_onboard_button_long_press() -> None:
         assert device.status()["joined"] != str(HAL_ZIGBEE_NETWORK_JOINING)
 
 
+def test_active_high_reset_button_flashes_and_leaves_only_on_hold() -> None:
+    with StubProc(device_config="A;B;SB5u;IC0;BD4dD7;M;") as proc:
+        device = Device(proc)
+        assert device.status()["joined"] == str(HAL_ZIGBEE_NETWORK_JOINED)
+        assert not device.get_gpio("D7", refresh=True)
+
+        device.set_gpio("D4", 1)
+        device.step_time(60)
+        assert device.get_gpio("D7", refresh=True)
+        device.set_gpio("D4", 0)
+        device.step_time(200)
+        assert not device.get_gpio("D7", refresh=True)
+        assert device.status()["joined"] == str(HAL_ZIGBEE_NETWORK_JOINED)
+
+        device.set_gpio("D4", 1)
+        device.step_time(1000)
+        assert device.status()["joined"] == str(HAL_ZIGBEE_NETWORK_JOINED)
+        device.step_time(1200)
+        assert device.status()["joined"] != str(HAL_ZIGBEE_NETWORK_JOINED)
+
+
 def test_announces_after_join() -> None:
     with StubProc(device_config="A;B;LB0;", joined=False) as proc:
         device = Device(proc)

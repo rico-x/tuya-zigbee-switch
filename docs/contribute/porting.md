@@ -103,6 +103,18 @@ Usually, pressing the button bridges the GPIO pin to Ground (active low).
 
 For LEDs, add `i` to invert the state.
 
+Reset inputs with a pull-down (`d`) are active high. A reset button can have one
+feedback LED. Append its GPIO after the pull character, for example
+`BD4dD7` for an active-high input on D4 and an active-high LED on D7. Append `i`
+if the LED is active low. The LED flashes briefly on a press, and holding the
+button for two seconds starts the existing factory-reset procedure.
+
+The experimental TS0041 board profile for `_TZ3000_0cxtpylt` is
+`itb0omhv;TS0041-MOES;D5;SB5u;BTC5;IC0;BD4dD7;M;`. That profile assigns
+the main button to B5, its indicator to C0 and battery measurement to C5.
+The saved configuration takes precedence over the default after an OTA update.
+Apply the new profile after updating an already configured button.
+
 Additional options: 
 | Format       | Option                       | Function                                                                          |
 |-------------:|------------------------------|-----------------------------------------------------------------------------------|

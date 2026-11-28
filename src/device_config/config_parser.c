@@ -38,6 +38,8 @@ network_indicator_t network_indicator = {
 led_t   leds[5];
 uint8_t leds_cnt = 0;
 
+static led_t reset_feedback_led = {.pin = HAL_INVALID_PIN};
+
 button_t buttons[11];
 uint8_t  buttons_cnt = 0;
 
@@ -80,6 +82,10 @@ char *extract_next_entry(char **cursor);
 
 void on_reset_clicked(void *_) {
     hal_factory_reset();
+}
+
+static void on_reset_press_led(void *arg) {
+    led_blink(arg, 80, 80, 1);
 }
 
 void on_multi_press_reset(void *_, uint8_t press_count) {
@@ -143,6 +149,21 @@ void parse_config() {
             buttons[buttons_cnt].multi_press_duration_ms = 800;
             buttons[buttons_cnt].debounce_delay_ms       = debounce_ms;
             buttons[buttons_cnt].on_long_press           = on_reset_clicked;
+            buttons[buttons_cnt].pressed_when_high       = entry[3] == 'd';
+
+            // B<input><pull>[<feedback LED>[i]]
+            if (entry[3] != '\0' && entry[4] != '\0' && entry[5] != '\0' &&
+                reset_feedback_led.pin == HAL_INVALID_PIN) {
+                hal_gpio_pin_t led_pin = hal_gpio_parse_pin(entry + 4);
+                if (led_pin != HAL_INVALID_PIN && led_pin != pin) {
+                    hal_gpio_init(led_pin, 0, HAL_GPIO_PULL_NONE);
+                    reset_feedback_led.pin = led_pin;
+                    reset_feedback_led.on_high = entry[6] != 'i';
+                    led_init(&reset_feedback_led);
+                    buttons[buttons_cnt].on_press = on_reset_press_led;
+                    buttons[buttons_cnt].callback_param = &reset_feedback_led;
+                }
+            }
             buttons_cnt++;
         } else if (entry[0] == 'L') {
             hal_gpio_pin_t pin = hal_gpio_parse_pin(entry + 1);

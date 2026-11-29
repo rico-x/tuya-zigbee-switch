@@ -1,4 +1,4 @@
-name: TS0042 native Zigbee2MQTT profile
+name: TS0041 and TS0042 native Zigbee2MQTT profiles
 
 on:
   push:
@@ -16,13 +16,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test native TS0042 behaviour in the simulator
+      - name: Test native remote behaviour in the simulator
         run: |
           python3 -m venv .venv
           .venv/bin/pip install -r requirements.txt
-          make stub/build stub/build_end_device
-          make -C src/stub build_ts0042_native
-          .venv/bin/python -m pytest -q tests
+          make tests PYTHON=.venv/bin/python
 
       - name: Install Telink SDK and compiler
         run: |
@@ -30,11 +28,11 @@ jobs:
           sudo apt-get install -y libc6-i386 lib32stdc++6
           make -C src/telink -f tools.mk sdk toolchain
 
-      - name: Build TS0042 end-device firmware
-        run: .github/scripts/build-ts0042-native.sh
+      - name: Build TS0041 and TS0042 end-device firmware
+        run: PATH="$PWD/.venv/bin:$PATH" .github/scripts/build-native-remotes.sh
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: ts0042-native
+          name: native-remotes
           path: artifacts/
           if-no-files-found: error

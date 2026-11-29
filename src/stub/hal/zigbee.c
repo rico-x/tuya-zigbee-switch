@@ -200,6 +200,7 @@ hal_zigbee_status_t hal_zigbee_send_cmd_to_bindings(const hal_zigbee_cmd *cmd) {
 hal_zigbee_status_t hal_zigbee_send_cmd_to_coordinator(const hal_zigbee_cmd *cmd) {
     if (!cmd)
         return HAL_ZIGBEE_ERR_BAD_ARG;
+
     if (network_status != HAL_ZIGBEE_NETWORK_JOINED)
         return HAL_ZIGBEE_ERR_NOT_JOINED;
 

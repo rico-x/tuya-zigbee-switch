@@ -349,6 +349,31 @@ hal_zigbee_status_t hal_zigbee_send_cmd_to_bindings(const hal_zigbee_cmd *cmd) {
     return HAL_ZIGBEE_OK;
 }
 
+#ifdef TS0041_NATIVE_COMPAT
+hal_zigbee_status_t hal_zigbee_send_cmd_to_coordinator(const hal_zigbee_cmd *cmd) {
+    if (!zb_isDeviceJoinedNwk()) {
+        return HAL_ZIGBEE_ERR_NOT_JOINED;
+    }
+
+    epInfo_t target = { 0 };
+    target.profileId         = HA_PROFILE_ID;
+    target.dstAddrMode       = APS_SHORT_DSTADDR_WITHEP;
+    target.dstAddr.shortAddr = 0x0000;
+    target.dstEp             = 1;
+    target.txOptions         = APS_TX_OPT_ACK_TX;
+
+    const u8 direction = cmd->direction == HAL_ZIGBEE_DIR_CLIENT_TO_SERVER
+                           ? ZCL_FRAME_CLIENT_SERVER_DIR
+                           : ZCL_FRAME_SERVER_CLIENT_DIR;
+    status_t result = zcl_sendCmd(cmd->endpoint, &target, cmd->cluster_id,
+                                   cmd->command_id, cmd->cluster_specific,
+                                   direction, cmd->disable_default_rsp, 0,
+                                   ZCL_SEQ_NUM, cmd->payload_len,
+                                   (u8 *)cmd->payload);
+    return result == ZCL_STA_SUCCESS ? HAL_ZIGBEE_OK : HAL_ZIGBEE_ERR_SEND_FAILED;
+}
+#endif
+
 hal_zigbee_status_t
 hal_zigbee_send_report_attr(uint8_t endpoint, uint16_t cluster_id,
                             uint16_t attr_id, uint8_t zcl_type_id,

@@ -100,6 +100,10 @@ void switch_cluster_add_to_endpoint(zigbee_switch_cluster *cluster,
                                     hal_zigbee_endpoint *endpoint) {
     switch_cluster_by_endpoint[endpoint->endpoint] = cluster;
     cluster->endpoint = endpoint->endpoint;
+#ifdef TS0041_NATIVE_COMPAT
+    cluster->action = ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_READ_STATE;
+    cluster->binded_mode = ZCL_ONOFF_CONFIGURATION_BINDED_MODE_RISE;
+#endif
     switch_cluster_load_attrs_from_nv(cluster);
     cluster->multistate_num_of_states =
         cluster->binded_mode == ZCL_ONOFF_CONFIGURATION_BINDED_MODE_SINGLE_CLICK ? 7 : 3;
@@ -416,9 +420,26 @@ void switch_cluster_on_button_press(zigbee_switch_cluster *cluster) {
     }
 
     cluster->multistate_state = MULTISTATE_PRESS;
+#ifdef TS0041_NATIVE_COMPAT
+    // Tuya TS0041 command 0xFD, action 0 (single). Keep it off the relay binding.
+    const uint8_t action = 0;
+    const hal_zigbee_cmd report = {
+        .endpoint = cluster->endpoint,
+        .profile_id = ZCL_HA_PROFILE,
+        .cluster_id = ZCL_CLUSTER_ON_OFF,
+        .command_id = 0xFD,
+        .cluster_specific = 1,
+        .direction = HAL_ZIGBEE_DIR_CLIENT_TO_SERVER,
+        .disable_default_rsp = 1,
+        .payload = &action,
+        .payload_len = sizeof(action),
+    };
+    hal_zigbee_send_cmd_to_coordinator(&report);
+#else
     hal_zigbee_notify_attribute_changed(cluster->endpoint,
                                         ZCL_CLUSTER_MULTISTATE_INPUT_BASIC,
                                         ZCL_ATTR_MULTISTATE_INPUT_PRESENT_VALUE);
+#endif
 }
 
 void switch_cluster_on_button_release(zigbee_switch_cluster *cluster) {
@@ -462,9 +483,11 @@ void switch_cluster_on_button_release(zigbee_switch_cluster *cluster) {
     }
 
     cluster->multistate_state = MULTISTATE_NOT_PRESSED;
+#ifndef TS0041_NATIVE_COMPAT
     hal_zigbee_notify_attribute_changed(cluster->endpoint,
                                         ZCL_CLUSTER_MULTISTATE_INPUT_BASIC,
                                         ZCL_ATTR_MULTISTATE_INPUT_PRESENT_VALUE);
+#endif
 }
 
 void switch_cluster_on_button_long_press(zigbee_switch_cluster *cluster) {
@@ -488,9 +511,11 @@ void switch_cluster_on_button_long_press(zigbee_switch_cluster *cluster) {
     switch_cluster_level_control(cluster);
 
     cluster->multistate_state = MULTISTATE_LONG_PRESS;
+#ifndef TS0041_NATIVE_COMPAT
     hal_zigbee_notify_attribute_changed(cluster->endpoint,
                                         ZCL_CLUSTER_MULTISTATE_INPUT_BASIC,
                                         ZCL_ATTR_MULTISTATE_INPUT_PRESENT_VALUE);
+#endif
 }
 
 void synchronize_multistate_state(zigbee_switch_cluster *cluster) {

@@ -56,26 +56,26 @@ void battery_cluster_update(zigbee_battery_cluster *cluster) {
 
 #ifdef TS0041_NATIVE_COMPAT
     // The stock TS0041 definition listens for reports without setting up reporting.
-    static uint8_t last_charge = 0xFF;
+    static uint8_t  last_charge = 0xFF;
     static uint32_t last_report_ms;
-    const uint32_t now = hal_millis();
+    const uint32_t  now = hal_millis();
     if (status.charge != last_charge || now - last_report_ms >= BATTERY_REPORT_INTERVAL_MS) {
-        const uint8_t payload[] = {
-            ZCL_ATTR_POWER_CFG_BATTERY_PERCENTAGE, 0,
-            ZCL_DATA_TYPE_UINT8, cluster->percentage_remaining,
+        const uint8_t        payload[] = {
+            ZCL_ATTR_POWER_CFG_BATTERY_PERCENTAGE,                             0,
+            ZCL_DATA_TYPE_UINT8,                   cluster->percentage_remaining,
         };
         const hal_zigbee_cmd report = {
-            .endpoint = cluster->endpoint,
-            .profile_id = ZCL_HA_PROFILE,
-            .cluster_id = ZCL_CLUSTER_POWER_CFG,
-            .command_id = ZCL_REPORT_ATTRIBUTES,
-            .direction = HAL_ZIGBEE_DIR_SERVER_TO_CLIENT,
-            .disable_default_rsp = 1,
-            .payload = payload,
-            .payload_len = sizeof(payload),
+            .endpoint            = cluster->endpoint,
+            .profile_id          = ZCL_HA_PROFILE,
+            .cluster_id          = ZCL_CLUSTER_POWER_CFG,
+            .command_id          = ZCL_REPORT_ATTRIBUTES,
+            .direction           = HAL_ZIGBEE_DIR_SERVER_TO_CLIENT,
+            .disable_default_rsp =                               1,
+            .payload             = payload,
+            .payload_len         = sizeof(payload),
         };
         if (hal_zigbee_send_cmd_to_coordinator(&report) == HAL_ZIGBEE_OK) {
-            last_charge = status.charge;
+            last_charge    = status.charge;
             last_report_ms = now;
         }
     }

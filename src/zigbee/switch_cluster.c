@@ -101,7 +101,7 @@ void switch_cluster_add_to_endpoint(zigbee_switch_cluster *cluster,
     switch_cluster_by_endpoint[endpoint->endpoint] = cluster;
     cluster->endpoint = endpoint->endpoint;
 #ifdef TS0041_NATIVE_COMPAT
-    cluster->action = ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_READ_STATE;
+    cluster->action      = ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_READ_STATE;
     cluster->binded_mode = ZCL_ONOFF_CONFIGURATION_BINDED_MODE_RISE;
 #endif
     switch_cluster_load_attrs_from_nv(cluster);
@@ -422,17 +422,17 @@ void switch_cluster_on_button_press(zigbee_switch_cluster *cluster) {
     cluster->multistate_state = MULTISTATE_PRESS;
 #ifdef TS0041_NATIVE_COMPAT
     // Tuya TS0041 command 0xFD, action 0 (single). Keep it off the relay binding.
-    const uint8_t action = 0;
+    const uint8_t        action = 0;
     const hal_zigbee_cmd report = {
-        .endpoint = cluster->endpoint,
-        .profile_id = ZCL_HA_PROFILE,
-        .cluster_id = ZCL_CLUSTER_ON_OFF,
-        .command_id = 0xFD,
-        .cluster_specific = 1,
-        .direction = HAL_ZIGBEE_DIR_CLIENT_TO_SERVER,
-        .disable_default_rsp = 1,
-        .payload = &action,
-        .payload_len = sizeof(action),
+        .endpoint            = cluster->endpoint,
+        .profile_id          = ZCL_HA_PROFILE,
+        .cluster_id          = ZCL_CLUSTER_ON_OFF,
+        .command_id          =                            0xFD,
+        .cluster_specific    =                               1,
+        .direction           = HAL_ZIGBEE_DIR_CLIENT_TO_SERVER,
+        .disable_default_rsp =                               1,
+        .payload             = &action,
+        .payload_len         = sizeof(action),
     };
     hal_zigbee_send_cmd_to_coordinator(&report);
 #else

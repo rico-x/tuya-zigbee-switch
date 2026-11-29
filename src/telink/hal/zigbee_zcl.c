@@ -366,12 +366,13 @@ hal_zigbee_status_t hal_zigbee_send_cmd_to_coordinator(const hal_zigbee_cmd *cmd
                            ? ZCL_FRAME_CLIENT_SERVER_DIR
                            : ZCL_FRAME_SERVER_CLIENT_DIR;
     status_t result = zcl_sendCmd(cmd->endpoint, &target, cmd->cluster_id,
-                                   cmd->command_id, cmd->cluster_specific,
-                                   direction, cmd->disable_default_rsp, 0,
-                                   ZCL_SEQ_NUM, cmd->payload_len,
-                                   (u8 *)cmd->payload);
+                                  cmd->command_id, cmd->cluster_specific,
+                                  direction, cmd->disable_default_rsp, 0,
+                                  ZCL_SEQ_NUM, cmd->payload_len,
+                                  (u8 *)cmd->payload);
     return result == ZCL_STA_SUCCESS ? HAL_ZIGBEE_OK : HAL_ZIGBEE_ERR_SEND_FAILED;
 }
+
 #endif
 
 hal_zigbee_status_t

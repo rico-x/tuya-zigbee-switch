@@ -160,6 +160,7 @@ hal_zigbee_status_t hal_zigbee_toggle_bound_onoff(uint8_t endpoint);
 #ifdef TS0041_NATIVE_COMPAT
 /** Send a TS0041 action or battery report to endpoint 1 of the coordinator. */
 hal_zigbee_status_t hal_zigbee_send_cmd_to_coordinator(const hal_zigbee_cmd *cmd);
+
 #endif
 
 #endif

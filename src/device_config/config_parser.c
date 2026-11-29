@@ -89,6 +89,30 @@ void on_multi_press_reset(void *_, uint8_t press_count) {
     }
 }
 
+static void add_switch_endpoints(int base, hal_zigbee_cluster **cluster_ptr) {
+    for (int index = 0; index < switch_clusters_cnt; index++) {
+        const int ep = base + index;
+        if (ep != 0) {
+            *cluster_ptr += endpoints[ep - 1].cluster_count;
+            endpoints[ep].clusters = *cluster_ptr;
+        }
+        switch_cluster_add_to_endpoint(&switch_clusters[index], &endpoints[ep]);
+    }
+}
+
+static void add_relay_endpoints(int base, hal_zigbee_cluster **cluster_ptr) {
+    for (int index = 0; index < relay_clusters_cnt; index++) {
+        const int ep = base + index;
+        if (ep != 0) {
+            *cluster_ptr += endpoints[ep - 1].cluster_count;
+            endpoints[ep].clusters = *cluster_ptr;
+        }
+        relay_cluster_add_to_endpoint(&relay_clusters[index], &endpoints[ep]);
+        // Group cluster is stateless, safe to add to multiple endpoints
+        group_cluster_add_to_endpoint(&group_cluster, &endpoints[ep]);
+    }
+}
+
 void parse_config() {
     device_config_read_from_nv();
     char *cursor = (char *)device_config_str.data;
@@ -348,24 +372,16 @@ void parse_config() {
                                          battery.pin != HAL_INVALID_PIN);
 #endif
 
-    for (int index = 0; index < switch_clusters_cnt; index++) {
-        if (index != 0) {
-            cluster_ptr += endpoints[index - 1].cluster_count;
-            endpoints[index].clusters = cluster_ptr;
-        }
-        switch_cluster_add_to_endpoint(&switch_clusters[index], &endpoints[index]);
-    }
-    for (int index = 0; index < relay_clusters_cnt; index++) {
-        if (switch_clusters_cnt + index != 0) {
-            cluster_ptr += endpoints[switch_clusters_cnt + index - 1].cluster_count;
-            endpoints[switch_clusters_cnt + index].clusters = cluster_ptr;
-        }
-        relay_cluster_add_to_endpoint(&relay_clusters[index],
-                                      &endpoints[switch_clusters_cnt + index]);
-        // Group cluster is stateless, safe to add to multiple endpoints
-        group_cluster_add_to_endpoint(&group_cluster,
-                                      &endpoints[switch_clusters_cnt + index]);
-    }
+#ifdef TS0001_NATIVE_COMPAT
+    // Stock Tuya TS0001 definitions control the On/Off server on endpoint 1,
+    // so relays go first and switches follow. NV items are indexed by
+    // switch/relay number, not by endpoint, so stored settings are kept.
+    add_relay_endpoints(0, &cluster_ptr);
+    add_switch_endpoints(relay_clusters_cnt, &cluster_ptr);
+#else
+    add_switch_endpoints(0, &cluster_ptr);
+    add_relay_endpoints(switch_clusters_cnt, &cluster_ptr);
+#endif
 
     int cover_switch_base = switch_clusters_cnt + relay_clusters_cnt;
     for (int index = 0; index < cover_switch_clusters_cnt; index++) {

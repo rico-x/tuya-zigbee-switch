@@ -38,6 +38,65 @@ void sync_indicator_led(zigbee_relay_cluster *cluster);
 
 zigbee_relay_cluster *relay_cluster_by_endpoint[10];
 
+#ifdef TS0001_NATIVE_COMPAT
+#define ZCL_REPORT_ATTRIBUTES_CMD    0x0A
+#define TUYA_POWER_ON_OFF            0
+#define TUYA_POWER_ON_ON             1
+#define TUYA_POWER_ON_PREVIOUS       2
+#define TUYA_POWER_ON_UNMAPPED       0xFF
+
+static uint8_t tuya_power_on_from_startup(uint8_t startup_mode) {
+    switch (startup_mode) {
+    case ZCL_START_UP_ONOFF_SET_ONOFF_TO_OFF:
+        return TUYA_POWER_ON_OFF;
+    case ZCL_START_UP_ONOFF_SET_ONOFF_TO_ON:
+        return TUYA_POWER_ON_ON;
+    case ZCL_START_UP_ONOFF_SET_ONOFF_TO_PREVIOUS:
+        return TUYA_POWER_ON_PREVIOUS;
+    default:
+        return TUYA_POWER_ON_UNMAPPED; // toggle has no Tuya equivalent
+    }
+}
+
+static void apply_tuya_power_on(zigbee_relay_cluster *cluster) {
+    switch (cluster->tuya_power_on_behavior) {
+    case TUYA_POWER_ON_OFF:
+        cluster->startup_mode = ZCL_START_UP_ONOFF_SET_ONOFF_TO_OFF;
+        break;
+    case TUYA_POWER_ON_ON:
+        cluster->startup_mode = ZCL_START_UP_ONOFF_SET_ONOFF_TO_ON;
+        break;
+    case TUYA_POWER_ON_PREVIOUS:
+        cluster->startup_mode = ZCL_START_UP_ONOFF_SET_ONOFF_TO_PREVIOUS;
+        break;
+    default:
+        break; // keep the previous mode on an invalid value
+    }
+    cluster->tuya_power_on_behavior = tuya_power_on_from_startup(cluster->startup_mode);
+}
+
+// Stock Tuya relays report On/Off on their own; the built-in definition does
+// not configure reporting, so send the report directly to the coordinator.
+static void report_onoff_to_coordinator(zigbee_relay_cluster *cluster) {
+    const uint8_t payload[] = {
+        ZCL_ATTR_ONOFF & 0xFF, ZCL_ATTR_ONOFF >> 8,
+        ZCL_DATA_TYPE_BOOLEAN, cluster->relay->on ? 1 : 0,
+    };
+    const hal_zigbee_cmd report = {
+        .endpoint            = cluster->endpoint,
+        .profile_id          = ZCL_HA_PROFILE,
+        .cluster_id          = ZCL_CLUSTER_ON_OFF,
+        .command_id          = ZCL_REPORT_ATTRIBUTES_CMD,
+        .cluster_specific    = 0,
+        .direction           = HAL_ZIGBEE_DIR_SERVER_TO_CLIENT,
+        .disable_default_rsp = 1,
+        .payload             = payload,
+        .payload_len         = sizeof(payload),
+    };
+    hal_zigbee_send_cmd_to_coordinator(&report);
+}
+#endif
+
 void relay_cluster_callback_attr_write_trampoline(uint8_t endpoint,
                                                   uint16_t attribute_id) {
     relay_cluster_on_write_attr(relay_cluster_by_endpoint[endpoint],
@@ -68,16 +127,24 @@ void relay_cluster_add_to_endpoint(zigbee_relay_cluster *cluster,
                cluster->relay->on);
     SETUP_ATTR(1, ZCL_ATTR_START_UP_ONOFF, ZCL_DATA_TYPE_ENUM8, ATTR_WRITABLE,
                cluster->startup_mode);
+#ifdef TS0001_NATIVE_COMPAT
+    cluster->tuya_power_on_behavior = tuya_power_on_from_startup(cluster->startup_mode);
+    SETUP_ATTR(2, ZCL_ATTR_ONOFF_TUYA_POWER_ON_BEHAVIOR, ZCL_DATA_TYPE_ENUM8,
+               ATTR_WRITABLE, cluster->tuya_power_on_behavior);
+    const uint8_t base_attr_count = 3;
+#else
+    const uint8_t base_attr_count = 2;
+#endif
     if (cluster->indicator_led != NULL) {
-        SETUP_ATTR(2, ZCL_ATTR_ONOFF_INDICATOR_MODE, ZCL_DATA_TYPE_ENUM8,
+        SETUP_ATTR(base_attr_count, ZCL_ATTR_ONOFF_INDICATOR_MODE, ZCL_DATA_TYPE_ENUM8,
                    ATTR_WRITABLE, cluster->indicator_led_mode);
-        SETUP_ATTR(3, ZCL_ATTR_ONOFF_INDICATOR_STATE, ZCL_DATA_TYPE_BOOLEAN,
-                   ATTR_WRITABLE, cluster->indicator_state);
+        SETUP_ATTR(base_attr_count + 1, ZCL_ATTR_ONOFF_INDICATOR_STATE,
+                   ZCL_DATA_TYPE_BOOLEAN, ATTR_WRITABLE, cluster->indicator_state);
     }
 
     endpoint->clusters[endpoint->cluster_count].cluster_id      = ZCL_CLUSTER_ON_OFF;
     endpoint->clusters[endpoint->cluster_count].attribute_count =
-        cluster->indicator_led != NULL ? 4 : 2;
+        cluster->indicator_led != NULL ? base_attr_count + 2 : base_attr_count;
     endpoint->clusters[endpoint->cluster_count].attributes   = cluster->attr_infos;
     endpoint->clusters[endpoint->cluster_count].is_server    = 1;
     endpoint->clusters[endpoint->cluster_count].cmd_callback =
@@ -200,6 +267,9 @@ void relay_cluster_on_relay_change(zigbee_relay_cluster *cluster,
                                    uint8_t state) {
     hal_zigbee_notify_attribute_changed(cluster->endpoint, ZCL_CLUSTER_ON_OFF,
                                         ZCL_ATTR_ONOFF);
+#ifdef TS0001_NATIVE_COMPAT
+    report_onoff_to_coordinator(cluster);
+#endif
     if (cluster->startup_mode == ZCL_START_UP_ONOFF_SET_ONOFF_TOGGLE ||
         cluster->startup_mode == ZCL_START_UP_ONOFF_SET_ONOFF_TO_PREVIOUS) {
         relay_cluster_store_attrs_to_nv(cluster);
@@ -208,6 +278,13 @@ void relay_cluster_on_relay_change(zigbee_relay_cluster *cluster,
 
 void relay_cluster_on_write_attr(zigbee_relay_cluster *cluster,
                                  uint16_t attribute_id) {
+#ifdef TS0001_NATIVE_COMPAT
+    if (attribute_id == ZCL_ATTR_ONOFF_TUYA_POWER_ON_BEHAVIOR) {
+        apply_tuya_power_on(cluster);
+    } else if (attribute_id == ZCL_ATTR_START_UP_ONOFF) {
+        cluster->tuya_power_on_behavior = tuya_power_on_from_startup(cluster->startup_mode);
+    }
+#endif
     if (attribute_id == ZCL_ATTR_ONOFF_INDICATOR_STATE) {
         sync_indicator_led(cluster);
     }

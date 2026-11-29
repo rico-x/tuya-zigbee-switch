@@ -89,6 +89,10 @@ build_end_device: $(BUILD_DIR)
 	$(HOST_CC) $(CFLAGS) -DEND_DEVICE $(INCLUDES) $(SOURCES) -o $(BUILD_DIR)/stub_end_device $(LDFLAGS)
 	@echo "End device stub binary built: $(BUILD_DIR)/stub_end_device"
 
+build_ts0001_native: $(BUILD_DIR)
+	$(HOST_CC) $(CFLAGS) -DTS0001_NATIVE_COMPAT $(INCLUDES) $(SOURCES) -o $(BUILD_DIR)/stub_device_ts0001_native $(LDFLAGS)
+	@echo "TS0001 native stub binary built: $(BUILD_DIR)/stub_device_ts0001_native"
+
 run: build
 	./$(BINARY) --device-config "$(CONFIG)"
 

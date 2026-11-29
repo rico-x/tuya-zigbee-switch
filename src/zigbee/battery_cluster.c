@@ -13,7 +13,7 @@ const uint16_t battery_cluster_revision = 0x01;
 
 #define BATTERY_REFRESH_INTERVAL_MS    300000   // 5 minutes
 
-#ifdef TS0041_NATIVE_COMPAT
+#ifdef TUYA_NATIVE_COMPAT
 #define BATTERY_REPORT_INTERVAL_MS     3600000 // 1 hour
 #define ZCL_REPORT_ATTRIBUTES          0x0A
 #endif
@@ -54,8 +54,8 @@ void battery_cluster_update(zigbee_battery_cluster *cluster) {
     cluster->percentage_remaining = status.charge;
     cluster->voltage_100mv        = status.voltage_mv / 100;
 
-#ifdef TS0041_NATIVE_COMPAT
-    // The stock TS0041 definition listens for reports without setting up reporting.
+#ifdef TUYA_NATIVE_COMPAT
+    // The stock Tuya remote definitions listen for reports without setting up reporting.
     static uint8_t  last_charge = 0xFF;
     static uint32_t last_report_ms;
     const uint32_t  now = hal_millis();

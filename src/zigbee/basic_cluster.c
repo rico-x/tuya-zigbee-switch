@@ -47,6 +47,11 @@ void basic_cluster_callback_attr_write_trampoline(uint16_t attribute_id) {
     }
 }
 
+#ifdef TUYA_NATIVE_COMPAT
+// The ZCL string above carries a fixed length byte: stock Tuya model IDs are 6 characters.
+typedef char tuya_native_model_id_has_6_chars[sizeof(TUYA_NATIVE_MODEL_ID) == 7 ? 1 : -1];
+#endif
+
 void basic_cluster_add_to_endpoint(zigbee_basic_cluster *cluster,
                                    hal_zigbee_endpoint *endpoint) {
     // Set power source based on runtime battery configuration
@@ -70,9 +75,9 @@ void basic_cluster_add_to_endpoint(zigbee_basic_cluster *cluster,
                hwVersion);
     SETUP_ATTR(4, ZCL_ATTR_BASIC_MFR_NAME, ZCL_DATA_TYPE_CHAR_STR, ATTR_READONLY,
                cluster->manuName);
-#ifdef TS0041_NATIVE_COMPAT
-    // The persisted board profile may still contain the legacy model ID.
-    static const uint8_t native_model_id[] = { 6, 'T', 'S', '0', '0', '4', '1' };
+#ifdef TUYA_NATIVE_COMPAT
+    // The persisted board profile may still contain a legacy model ID.
+    static const char native_model_id[] = "\x06" TUYA_NATIVE_MODEL_ID;
     SETUP_ATTR(5, ZCL_ATTR_BASIC_MODEL_ID, ZCL_DATA_TYPE_CHAR_STR, ATTR_READONLY,
                native_model_id);
 #else

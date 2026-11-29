@@ -91,8 +91,15 @@ DEVICE_DEFS := \
 	-DHAL_TELINK \
 	$(TEL_CHIP) 
 
+# Present a stock Tuya remote model so Zigbee2MQTT uses its built-in definition.
 ifeq ($(TS0041_NATIVE_COMPAT), 1)
-	DEVICE_DEFS += -DTS0041_NATIVE_COMPAT
+	NATIVE_MODEL_ID := TS0041
+endif
+ifeq ($(TS0042_NATIVE_COMPAT), 1)
+	NATIVE_MODEL_ID := TS0042
+endif
+ifneq ($(NATIVE_MODEL_ID),)
+	DEVICE_DEFS += -DTUYA_NATIVE_COMPAT -DTUYA_NATIVE_MODEL_ID=\"$(NATIVE_MODEL_ID)\"
 endif
 
 ifeq ($(DEBUG), 1)

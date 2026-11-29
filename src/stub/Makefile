@@ -89,6 +89,10 @@ build_end_device: $(BUILD_DIR)
 	$(HOST_CC) $(CFLAGS) -DEND_DEVICE $(INCLUDES) $(SOURCES) -o $(BUILD_DIR)/stub_end_device $(LDFLAGS)
 	@echo "End device stub binary built: $(BUILD_DIR)/stub_end_device"
 
+build_ts0042_native: $(BUILD_DIR)
+	$(HOST_CC) $(CFLAGS) -DEND_DEVICE -DTUYA_NATIVE_COMPAT -DTUYA_NATIVE_MODEL_ID=\"TS0042\" $(INCLUDES) $(SOURCES) -o $(BUILD_DIR)/stub_end_device_ts0042_native $(LDFLAGS)
+	@echo "TS0042 native stub binary built: $(BUILD_DIR)/stub_end_device_ts0042_native"
+
 run: build
 	./$(BINARY) --device-config "$(CONFIG)"
 

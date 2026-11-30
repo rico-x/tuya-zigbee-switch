@@ -153,9 +153,10 @@ typedef enum {
  */
 hal_zigbee_status_t hal_zigbee_send_cmd_to_bindings(const hal_zigbee_cmd *cmd);
 
-#ifdef TS0001_NATIVE_COMPAT
+#ifdef TUYA_RELAY_NATIVE_COMPAT
 /** Send a command to endpoint 1 of the coordinator, independent of bindings. */
 hal_zigbee_status_t hal_zigbee_send_cmd_to_coordinator(const hal_zigbee_cmd *cmd);
+
 #endif
 
 /**

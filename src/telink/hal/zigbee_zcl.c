@@ -259,7 +259,7 @@ hal_zigbee_status_t hal_zigbee_send_cmd_to_bindings(const hal_zigbee_cmd *cmd) {
     return HAL_ZIGBEE_OK;
 }
 
-#ifdef TS0001_NATIVE_COMPAT
+#ifdef TUYA_RELAY_NATIVE_COMPAT
 hal_zigbee_status_t hal_zigbee_send_cmd_to_coordinator(const hal_zigbee_cmd *cmd) {
     if (!zb_isDeviceJoinedNwk()) {
         return HAL_ZIGBEE_ERR_NOT_JOINED;
@@ -282,6 +282,7 @@ hal_zigbee_status_t hal_zigbee_send_cmd_to_coordinator(const hal_zigbee_cmd *cmd
                                   (u8 *)cmd->payload);
     return result == ZCL_STA_SUCCESS ? HAL_ZIGBEE_OK : HAL_ZIGBEE_ERR_SEND_FAILED;
 }
+
 #endif
 
 hal_zigbee_status_t

@@ -1,0 +1,38 @@
+name: TS0003 native Zigbee2MQTT profile
+
+on:
+  push:
+    branches: [codex/ts0003-native]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Test native relay behaviour in the simulator
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+          make tests PYTHON=.venv/bin/python
+
+      - name: Install Telink SDK and compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libc6-i386 lib32stdc++6
+          make -C src/telink -f tools.mk sdk toolchain
+
+      - name: Build TS0003 and TS0001 router firmware
+        run: PATH="$PWD/.venv/bin:$PATH" .github/scripts/build-native-relays.sh
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-relays
+          path: artifacts/
+          if-no-files-found: error

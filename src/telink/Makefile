@@ -91,8 +91,15 @@ DEVICE_DEFS := \
 	-DHAL_TELINK \
 	$(TEL_CHIP) 
 
+# Present a stock Tuya relay model so Zigbee2MQTT uses its built-in definition.
 ifeq ($(TS0001_NATIVE_COMPAT), 1)
-	DEVICE_DEFS += -DTS0001_NATIVE_COMPAT
+	RELAY_NATIVE_MODEL_ID := TS0001
+endif
+ifeq ($(TS0003_NATIVE_COMPAT), 1)
+	RELAY_NATIVE_MODEL_ID := TS0003
+endif
+ifneq ($(RELAY_NATIVE_MODEL_ID),)
+	DEVICE_DEFS += -DTUYA_RELAY_NATIVE_COMPAT -DTUYA_NATIVE_MODEL_ID=\"$(RELAY_NATIVE_MODEL_ID)\"
 endif
 
 ifeq ($(DEBUG), 1)

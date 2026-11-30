@@ -47,6 +47,11 @@ void basic_cluster_callback_attr_write_trampoline(uint16_t attribute_id) {
     }
 }
 
+#ifdef TUYA_RELAY_NATIVE_COMPAT
+// The ZCL string above carries a fixed length byte: stock Tuya model IDs are 6 characters.
+typedef char tuya_native_model_id_has_6_chars[sizeof(TUYA_NATIVE_MODEL_ID) == 7 ? 1 : -1];
+#endif
+
 void basic_cluster_add_to_endpoint(zigbee_basic_cluster *cluster,
                                    hal_zigbee_endpoint *endpoint) {
     // Set power source based on runtime battery configuration
@@ -70,10 +75,10 @@ void basic_cluster_add_to_endpoint(zigbee_basic_cluster *cluster,
                hwVersion);
     SETUP_ATTR(4, ZCL_ATTR_BASIC_MFR_NAME, ZCL_DATA_TYPE_CHAR_STR, ATTR_READONLY,
                cluster->manuName);
-#ifdef TS0001_NATIVE_COMPAT
-    // Present as a stock Tuya TS0001 so Zigbee2MQTT uses its built-in definition.
-    // The persisted board profile keeps its own model name for the parser.
-    static const uint8_t native_model_id[] = { 6, 'T', 'S', '0', '0', '0', '1' };
+#ifdef TUYA_RELAY_NATIVE_COMPAT
+    // Present as a stock Tuya relay (TS0001, TS0003) so Zigbee2MQTT uses its
+    // built-in definition. The persisted board profile keeps its own model name.
+    static const char native_model_id[] = "\x06" TUYA_NATIVE_MODEL_ID;
     SETUP_ATTR(5, ZCL_ATTR_BASIC_MODEL_ID, ZCL_DATA_TYPE_CHAR_STR, ATTR_READONLY,
                native_model_id);
 #else

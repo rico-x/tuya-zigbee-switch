@@ -12,7 +12,7 @@ typedef struct {
     uint8_t              endpoint;
     uint8_t              startup_mode;
     uint8_t              indicator_led_mode;
-#ifdef TS0001_NATIVE_COMPAT
+#ifdef TUYA_RELAY_NATIVE_COMPAT
     uint8_t              tuya_power_on_behavior;
     hal_zigbee_attribute attr_infos[5];
 #else

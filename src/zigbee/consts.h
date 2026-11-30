@@ -58,11 +58,11 @@
 
 // OnOff cluster
 
-#define ZCL_ATTR_ONOFF                    0x0000
-#define ZCL_ATTR_START_UP_ONOFF           0x4003
+#define ZCL_ATTR_ONOFF                           0x0000
+#define ZCL_ATTR_START_UP_ONOFF                  0x4003
 
-#define ZCL_ATTR_ONOFF_INDICATOR_MODE     0xff01
-#define ZCL_ATTR_ONOFF_INDICATOR_STATE    0xff02
+#define ZCL_ATTR_ONOFF_INDICATOR_MODE            0xff01
+#define ZCL_ATTR_ONOFF_INDICATOR_STATE           0xff02
 // Tuya power-on behaviour on genOnOff: 0 off, 1 on, 2 previous
 #define ZCL_ATTR_ONOFF_TUYA_POWER_ON_BEHAVIOR    0x8002
 

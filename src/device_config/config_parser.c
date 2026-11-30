@@ -93,7 +93,7 @@ static void add_switch_endpoints(int base, hal_zigbee_cluster **cluster_ptr) {
     for (int index = 0; index < switch_clusters_cnt; index++) {
         const int ep = base + index;
         if (ep != 0) {
-            *cluster_ptr += endpoints[ep - 1].cluster_count;
+            *cluster_ptr          += endpoints[ep - 1].cluster_count;
             endpoints[ep].clusters = *cluster_ptr;
         }
         switch_cluster_add_to_endpoint(&switch_clusters[index], &endpoints[ep]);
@@ -104,7 +104,7 @@ static void add_relay_endpoints(int base, hal_zigbee_cluster **cluster_ptr) {
     for (int index = 0; index < relay_clusters_cnt; index++) {
         const int ep = base + index;
         if (ep != 0) {
-            *cluster_ptr += endpoints[ep - 1].cluster_count;
+            *cluster_ptr          += endpoints[ep - 1].cluster_count;
             endpoints[ep].clusters = *cluster_ptr;
         }
         relay_cluster_add_to_endpoint(&relay_clusters[index], &endpoints[ep]);
@@ -372,9 +372,9 @@ void parse_config() {
                                          battery.pin != HAL_INVALID_PIN);
 #endif
 
-#ifdef TS0001_NATIVE_COMPAT
-    // Stock Tuya TS0001 definitions control the On/Off server on endpoint 1,
-    // so relays go first and switches follow. NV items are indexed by
+#ifdef TUYA_RELAY_NATIVE_COMPAT
+    // Stock Tuya relay definitions (TS0001, TS0003) control the On/Off servers on
+    // endpoints 1..N, so relays go first and switches follow. NV items are indexed by
     // switch/relay number, not by endpoint, so stored settings are kept.
     add_relay_endpoints(0, &cluster_ptr);
     add_switch_endpoints(relay_clusters_cnt, &cluster_ptr);

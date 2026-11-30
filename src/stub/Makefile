@@ -90,8 +90,12 @@ build_end_device: $(BUILD_DIR)
 	@echo "End device stub binary built: $(BUILD_DIR)/stub_end_device"
 
 build_ts0001_native: $(BUILD_DIR)
-	$(HOST_CC) $(CFLAGS) -DTS0001_NATIVE_COMPAT $(INCLUDES) $(SOURCES) -o $(BUILD_DIR)/stub_device_ts0001_native $(LDFLAGS)
+	$(HOST_CC) $(CFLAGS) -DTUYA_RELAY_NATIVE_COMPAT -DTUYA_NATIVE_MODEL_ID=\"TS0001\" $(INCLUDES) $(SOURCES) -o $(BUILD_DIR)/stub_device_ts0001_native $(LDFLAGS)
 	@echo "TS0001 native stub binary built: $(BUILD_DIR)/stub_device_ts0001_native"
+
+build_ts0003_native: $(BUILD_DIR)
+	$(HOST_CC) $(CFLAGS) -DTUYA_RELAY_NATIVE_COMPAT -DTUYA_NATIVE_MODEL_ID=\"TS0003\" $(INCLUDES) $(SOURCES) -o $(BUILD_DIR)/stub_device_ts0003_native $(LDFLAGS)
+	@echo "TS0003 native stub binary built: $(BUILD_DIR)/stub_device_ts0003_native"
 
 run: build
 	./$(BINARY) --device-config "$(CONFIG)"
